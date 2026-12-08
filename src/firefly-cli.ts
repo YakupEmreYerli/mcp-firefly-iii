@@ -19,6 +19,7 @@ async function main(): Promise<number> {
   return runTerminal(process.argv.slice(2), {
     registry,
     connected: config.apiUrl !== "" && config.apiToken.trim() !== "",
+    piped: !process.stdout.isTTY,
     stdout: (text) => console.log(text),
     stderr: (text) => console.error(text),
     readInput: readStdin,

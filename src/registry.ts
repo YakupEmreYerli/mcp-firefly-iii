@@ -241,6 +241,7 @@ export class Registry {
     fields?: string[],
     allowed?: readonly Access[],
     dryRun = false,
+    resultFormat: "processed" | "raw" = "processed",
   ): Promise<unknown> {
     const [, found] = this.lookup(entity, operation, allowed);
 
@@ -295,6 +296,7 @@ export class Registry {
     }
 
     const result = await found.handler(args, this.client);
+    if (resultFormat === "raw") return result;
     // Flatten before projecting, so `fields` names the attributes the caller
     // actually sees rather than the ones buried in a split.
     return markThirdPartyText(projectFields(flattenTransactions(stripEmpty(result)), fields));

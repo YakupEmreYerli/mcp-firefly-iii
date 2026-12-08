@@ -51,7 +51,7 @@ firefly-cli mutate bill create name=Rent amount_min=900 amount_max=900 date=2026
 firefly-cli destructive transaction delete id=42   # preview; add --confirm --destructive to delete
 ```
 
-Output is short text, one line per record; `--json` prints the raw result the tools return. A write only previews until it is repeated with `--confirm`, and a delete or bulk rewrite needs `--destructive` too. Full reference: [docs/cli.md](https://github.com/YakupEmreYerli/mcp-firefly-iii/blob/main/docs/cli.md).
+Queries print short text in a terminal and flat JSON when piped. Choose the format with `--text` or `--json`, or use `--raw` for the original response. Writes preview by default and require `--confirm` to apply. Deletes and bulk rewrites also require `--destructive`. See the [CLI reference](https://github.com/YakupEmreYerli/mcp-firefly-iii/blob/main/docs/cli.md).
 
 ## Usage
 

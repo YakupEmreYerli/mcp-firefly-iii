@@ -1,8 +1,7 @@
 /** Short plain-text rendering of operation results, for `firefly-cli`.
  *
  * The terminal caller is usually an agent paying for every byte, so a list is
- * one line per record and a single record is `key: value` lines. `--json`
- * bypasses all of this and prints the payload the MCP tools return.
+ * one line per record and a single record is `key: value` lines.
  *
  * Nothing here may change a number. Firefly writes amounts with twelve
  * decimals; only trailing zeros are dropped, never significant digits.

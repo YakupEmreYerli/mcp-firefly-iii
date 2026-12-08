@@ -51,7 +51,7 @@ firefly-cli mutate bill create name=Rent amount_min=900 amount_max=900 date=2026
 firefly-cli destructive transaction delete id=42   # önizleme; silmek için --confirm --destructive
 ```
 
-Çıktı kısa metindir, kayıt başına bir satır; `--json` araçların döndürdüğü ham sonucu basar. Yazma işlemi `--confirm` ile tekrarlanana kadar yalnızca önizlenir; silme ya da toplu yeniden yazma ayrıca `--destructive` ister. Tam referans: [docs/cli.md](https://github.com/YakupEmreYerli/mcp-firefly-iii/blob/main/docs/cli.md).
+Sorgular terminalde kısa metin, çıktı başka bir komuta aktarılırken düz JSON verir. Biçimi `--text` ya da `--json` ile seçebilirsin. Ham yanıt için `--raw` kullan. Yazma işlemi önce önizlenir, uygulamak için `--confirm` gerekir. Silme ve toplu yeniden yazma işlemleri ayrıca `--destructive` ister. Ayrıntılar [komut satırı kılavuzunda](https://github.com/YakupEmreYerli/mcp-firefly-iii/blob/main/docs/cli.md).
 
 ## Kullanım
 

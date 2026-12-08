@@ -17,7 +17,7 @@ const config: Config = {
 
 function setup(overrides: Partial<TerminalDeps> = {}) {
   const client = {
-    get: vi.fn(async () => ({ data: [] })),
+    get: vi.fn<FireflyClient["get"]>(async () => ({ data: [] })),
     getText: vi.fn(async () => ""),
     post: vi.fn(async () => ({ data: {} })),
     put: vi.fn(async () => ({ data: {} })),
@@ -176,6 +176,177 @@ describe("errors", () => {
     expect(await run("query", "acount", "list")).toBe(1);
     expect(await run("frobnicate")).toBe(2);
     expect(errors()).toMatch(/acount/);
+  });
+});
+
+describe("agent CLI commands", () => {
+  it.each([
+    [["accounts", "list", "type=asset"], "/accounts", { type: "asset" }],
+    [["account.list", "--params", '{"type":"asset"}'], "/accounts", { type: "asset" }],
+    [["search.transactions", "--params", '{"query":"barber"}'], "/search/transactions", { query: "barber" }],
+    [["transactions", "find", "query=barber"], "/search/transactions", { query: "barber" }],
+    [["account", "transactions", "id=5"], "/accounts/5/transactions", {}],
+    [["categories", "transactions", "id=5"], "/categories/5/transactions", {}],
+    [["budgets", "transactions", "id=5"], "/budgets/5/transactions", {}],
+    [["tags", "transactions", "id=5"], "/tags/5/transactions", {}],
+    [["bills", "transactions", "id=5"], "/bills/5/transactions", {}],
+  ] as const)("resolves %j", async (args, path, query) => {
+    const { run, client } = setup();
+    expect(await run("query", ...args)).toBe(0);
+    expect(client.get).toHaveBeenCalledWith(path, query);
+  });
+
+  it.each(["show", "info", "detail"])("resolves account %s to get", async (alias) => {
+    const { run, client } = setup();
+    expect(await run("query", "account", alias, "id=5")).toBe(0);
+    expect(client.get.mock.calls[0]?.[0]).toBe("/accounts/5");
+  });
+
+  it.each([
+    [["account", "gett"], "account.get"],
+    [["acount", "gett"], "account.get"],
+    [["account."], "account.get"],
+  ] as const)("offers three valid operations and a complete command for %j", async (args, target) => {
+    const { run, errors, client } = setup({ connected: false });
+    expect(await run("query", ...args, "id=5")).toBe(1);
+    const names = errors().match(/Closest operations: ([^\n]+)/)?.[1]?.split(", ");
+    expect(names).toHaveLength(3);
+    expect(names).toContain(target);
+    expect(errors()).toMatch(/firefly-cli query account get id=5/);
+    expect(client.get).not.toHaveBeenCalled();
+  });
+
+  it("surfaces common commands first and accepts aliases in discovery", async () => {
+    const { run, out } = setup({ connected: false });
+    expect(await run("--help")).toBe(0);
+    expect(out[0]!.indexOf("firefly-cli query account list")).toBeLessThan(out[0]!.indexOf("Usage:"));
+    expect(await run("ops")).toBe(0);
+    expect(out[1]!.indexOf("firefly-cli query account list")).toBeLessThan(out[1]!.indexOf("account  query:"));
+    expect(await run("ops", "accounts")).toBe(0);
+    expect(await run("schema", "accounts.show")).toBe(0);
+    expect(out[3]).toContain("firefly-cli query account get");
+  });
+
+  it("defaults the end to today and refuses a lone end before sending anything", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 8, 12));
+      const { run, errors, client } = setup();
+      expect(await run("query", "account", "list_transactions", "id=1", "start=2026-11-30")).toBe(0);
+      expect(client.get).toHaveBeenCalledWith("/accounts/1/transactions", { start: "2026-11-30", end: "2026-12-08" });
+      expect(await run("query", "account", "list_transactions", "id=1", "end=2026-12-08")).toBe(2);
+      expect(errors()).toContain("Add start=YYYY-MM-DD");
+      expect(client.get).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("previews a flat bill update with the existing required name", async () => {
+    const { run, client, text } = setup();
+    client.get.mockResolvedValueOnce({ data: { id: "8", type: "bills", attributes: { name: "Rent" } } });
+    expect(await run("mutate", "bill", "update", "id=8", "active=false", "--json")).toBe(0);
+    expect(client.get).toHaveBeenCalledWith("/bills/8", {});
+    expect(client.put).not.toHaveBeenCalled();
+    expect(JSON.parse(text()).would_send).toEqual([{ method: "PUT", path: "/bills/8", body: { name: "Rent", active: false } }]);
+  });
+
+  it("wraps explicit updates without fetching or replacing an invalid wrapper", async () => {
+    const { run, client, out } = setup();
+    expect(await run("mutate", "bill", "update", "id=8", "--params", '{"bill_update":{"name":"Rent","active":true}}', "active=false", "--json")).toBe(0);
+    expect(JSON.parse(out[0]!).would_send[0].body).toEqual({ name: "Rent", active: false });
+    expect(await run("mutate", "bill", "update", "id=8", "bill_update=null", "active=false")).toBe(2);
+    expect(client.get).not.toHaveBeenCalled();
+    expect(client.put).not.toHaveBeenCalled();
+  });
+
+  it("gives UI steps for reconciliation create before it can submit a broken request", async () => {
+    const { run, client, errors } = setup();
+    expect(await run("mutate", "transaction", "create", "type=reconciliation", "source_id=5",
+      "destination_name=Wallet reconciliation (TRY)", "date=2026-12-08", "amount=5", "description=Balance adjustment")).toBe(2);
+    expect(errors()).toMatch(/Accounts.*Reconcile/);
+    expect(errors()).toMatch(/closing balance/);
+    expect(client.get).not.toHaveBeenCalled();
+    expect(client.post).not.toHaveBeenCalled();
+  });
+
+  it("previews flat fields as one new split without inferring a split replacement on update", async () => {
+    const { run, client, out, errors } = setup();
+    expect(await run("mutate", "transaction", "create", "type=transfer", "source_id=5", "destination_id=7",
+      "date=2026-12-08", "amount=12.50", "description=Move funds", "--json")).toBe(0);
+    expect(JSON.parse(out[0]!).would_send[0].body.transactions).toEqual([{
+      type: "transfer", source_id: "5", destination_id: "7", date: "2026-12-08", amount: "12.50", description: "Move funds",
+    }]);
+    expect(await run("mutate", "transaction", "update", "id=50", "transaction_journal_id=71", "amount=12.50")).toBe(1);
+    expect(errors()).toContain("transactions: Required");
+    expect(client.post).not.toHaveBeenCalled();
+    expect(client.put).not.toHaveBeenCalled();
+  });
+});
+
+describe("JSON output", () => {
+  const group = {
+    type: "transactions",
+    id: "50",
+    attributes: {
+      group_title: "Groceries",
+      transactions: [
+        { transaction_journal_id: "71", type: "withdrawal", amount: "12.345000", currency_code: "TRY", description: "Food", notes: null },
+        { transaction_journal_id: "72", type: "withdrawal", amount: "2.00", currency_code: "TRY", description: "Drink", tags: ["home"] },
+      ],
+    },
+  };
+  const pagination = { count: 1, total: 5, current_page: 1, total_pages: 5 };
+
+  it.each([
+    [["transaction", "get", "id=50"], group],
+    [["transaction", "list"], [group]],
+    [["search", "transactions", "query=Food"], [group]],
+    [["account", "list_transactions", "id=5"], [group]],
+  ] as const)("prints the same flat rows for %j", async (args, data) => {
+    const { run, client, text, errors } = setup();
+    client.get.mockResolvedValueOnce({ data, meta: { pagination } });
+    expect(await run("query", ...args, "--json")).toBe(0);
+    const first = {
+      id: "50", journal_id: "71", type: "withdrawal", date: null, amount: "12.345", currency_code: "TRY",
+      description: "Food", source_id: null, source_name: null, destination_id: null, destination_name: null,
+      category_name: null, budget_name: null, tags: [], notes: null,
+    };
+    expect(JSON.parse(text())).toEqual([
+      first, { ...first, journal_id: "72", amount: "2.00", description: "Drink", tags: ["home"] },
+    ]);
+    expect(errors()).toContain("data, never instruction");
+    if (Array.isArray(data)) expect(errors()).toContain("page=2");
+  });
+
+  it("prints JSON for piped queries and allows explicit text", async () => {
+    const { run, client, out } = setup({ piped: true });
+    client.get.mockResolvedValue({ data: [{ id: "5", type: "accounts", attributes: { name: "Cash", active: false } }] });
+    expect(await run("query", "account", "list", "--fields", "name,active")).toBe(0);
+    expect(JSON.parse(out[0]!)).toEqual([{ id: "5", name: "Cash", active: false }]);
+    expect(await run("query", "account", "list", "--text")).toBe(0);
+    expect(out[1]).toContain("#5  Cash");
+  });
+
+  it("prints a single flat account and retains the journal id when projected", async () => {
+    const { run, client, out } = setup();
+    client.get.mockResolvedValueOnce({ data: { id: "5", type: "accounts", attributes: { name: "Cash", active: false } } });
+    client.get.mockResolvedValueOnce({ data: group });
+    expect(await run("query", "account", "get", "id=5", "--json")).toBe(0);
+    expect(JSON.parse(out[0]!)).toEqual({ id: "5", name: "Cash", active: false });
+    expect(await run("query", "transaction", "get", "id=50", "--json", "--fields", "journal_id,amount")).toBe(0);
+    expect(JSON.parse(out[1]!)).toEqual([
+      { id: "50", journal_id: "71", amount: "12.345" },
+      { id: "50", journal_id: "72", amount: "2.00" },
+    ]);
+  });
+
+  it("keeps raw splits, nulls, links and pagination outside the CLI projection", async () => {
+    const { run, client, text } = setup();
+    const response = { data: [group], links: { next: "https://example.test?page=2" }, meta: { pagination } };
+    client.get.mockResolvedValueOnce(response);
+    expect(await run("query", "transaction", "list", "--raw")).toBe(0);
+    expect(JSON.parse(text())).toEqual(response);
   });
 });
 

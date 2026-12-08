@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `firefly-cli --json` returns flat records. Transaction reads return an array
+  with one row per split and separate group and journal IDs. Piped queries
+  default to JSON. Use `--raw` for the original operation response or
+  `--text` for the compact display.
+- CLI commands accept dotted names, plural entities and common aliases. Unknown
+  names show nearby operations and a full example command. The help and
+  operation catalogue start with common commands.
+
+### Fixed
+
+- CLI date ranges with only `start` end today. A lone `end` prompts for
+  `start` before the request.
+- Flat update fields are placed inside the relevant body. Partial bill and
+  account updates fetch the existing name when it is omitted.
+- CLI reconciliation creates point to Firefly III's account reconciliation
+  workflow before attempting a request.
+
 ## [1.4.0] - 2026-11-27
 
 ### Added
