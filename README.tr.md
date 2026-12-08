@@ -102,7 +102,7 @@ Bu istemcilerin hiçbiri sabit token tutamaz, hiçbiri yerel bir süreç de baş
 **Firefly III'ün yanına kurun.** Firefly III Docker Compose ile çalışıyorsa her şeyi kurulum sihirbazı yazar. Firefly III'ün compose dosyasının bulunduğu klasörde çalıştırın; Docker dışında bir şey gerekmez:
 
 ```bash
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD":/work:z ghcr.io/yakupemreyerli/mcp-firefly-iii:1.4.0 setup
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD":/work:z ghcr.io/yakupemreyerli/mcp-firefly-iii:1.5.0 setup
 ```
 
 (`:z`, Fedora gibi SELinux kullanan sunucularda container'ın klasöre yazabilmesi içindir; diğer sistemlerde Docker bunu yok sayar.) Sihirbaz bir Firefly III token'ı, sunucunun kendine ait bir adresini (örneğin `mcp.example.com`; Firefly III kendi adresinde kalır) ve HTTPS ters vekilinizin nerede çalıştığını sorar. Sonra kendi compose dosyanıza dokunmadan yanına `compose.firefly-mcp.yml` ve `firefly-mcp.env` (izin 600) dosyalarını yazar, giriş parolasını üretir ve vekilinize eklenecek satırları basar: Caddy, Traefik, Nginx Proxy Manager ya da Cloudflare Tunnel. Sunucuyu başlatıp kontrol edin:
@@ -158,7 +158,7 @@ cp .env.example .env    # ihtiyacınız olan moda göre değerleri doldurun
 docker compose -f compose.example.yml up -d
 ```
 
-Hazır imajı kullanmak için `compose.example.yml` içindeki `build: .` yerine `image: ghcr.io/yakupemreyerli/mcp-firefly-iii:1.4.0` yazın; etiket sürümü sabitler, güncellemek için etiketi değiştirin. Compose olmadan tek container: `docker run -d --env-file .env -p 3000:3000 ghcr.io/yakupemreyerli/mcp-firefly-iii:1.4.0`. Yukarıdaki iki kimlik doğrulama modundan biri olmadan başlamaz, ve `/mcp`'nin önünde TLS gerekir — `compose.example.yml` bunun için isteğe bağlı `cloudflare` ve `caddy` profilleri taşır. `/health` açıktır, container probe'ları içindir.
+Hazır imajı kullanmak için `compose.example.yml` içindeki `build: .` yerine `image: ghcr.io/yakupemreyerli/mcp-firefly-iii:1.5.0` yazın; etiket sürümü sabitler, güncellemek için etiketi değiştirin. Compose olmadan tek container: `docker run -d --env-file .env -p 3000:3000 ghcr.io/yakupemreyerli/mcp-firefly-iii:1.5.0`. Yukarıdaki iki kimlik doğrulama modundan biri olmadan başlamaz, ve `/mcp`'nin önünde TLS gerekir — `compose.example.yml` bunun için isteğe bağlı `cloudflare` ve `caddy` profilleri taşır. `/health` açıktır, container probe'ları içindir.
 
 ## Yapılandırma
 

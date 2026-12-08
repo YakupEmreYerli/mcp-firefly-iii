@@ -102,7 +102,7 @@ None of these clients can hold a static token, and none of them can spawn a loca
 **Set it up next to Firefly III.** If Firefly III runs with Docker Compose, the setup writes everything. Run it from the folder that holds Firefly III's compose file — only Docker is needed:
 
 ```bash
-docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD":/work:z ghcr.io/yakupemreyerli/mcp-firefly-iii:1.4.0 setup
+docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD":/work:z ghcr.io/yakupemreyerli/mcp-firefly-iii:1.5.0 setup
 ```
 
 (`:z` lets the container write the folder on SELinux hosts such as Fedora; elsewhere Docker ignores it.) It asks for a Firefly III token, an address of the server's own (for example `mcp.example.com`; Firefly III keeps its address), and where your HTTPS reverse proxy runs. It then writes `compose.firefly-mcp.yml` and `firefly-mcp.env` (mode 600) beside your compose file without touching yours, generates the sign-in password, and prints the lines to add to your proxy — Caddy, Traefik, Nginx Proxy Manager or Cloudflare Tunnel. Start the server and check it:
@@ -158,7 +158,7 @@ cp .env.example .env    # fill in the values for the mode you need
 docker compose -f compose.example.yml up -d
 ```
 
-Swap `build: .` in `compose.example.yml` for `image: ghcr.io/yakupemreyerli/mcp-firefly-iii:1.4.0` to use the prebuilt image — the tag pins the version; change it to upgrade. Single container without Compose: `docker run -d --env-file .env -p 3000:3000 ghcr.io/yakupemreyerli/mcp-firefly-iii:1.4.0`. It refuses to start without one of the two auth modes above, and `/mcp` needs TLS in front — `compose.example.yml` has optional `cloudflare` and `caddy` profiles for that. `/health` is open, for container probes.
+Swap `build: .` in `compose.example.yml` for `image: ghcr.io/yakupemreyerli/mcp-firefly-iii:1.5.0` to use the prebuilt image — the tag pins the version; change it to upgrade. Single container without Compose: `docker run -d --env-file .env -p 3000:3000 ghcr.io/yakupemreyerli/mcp-firefly-iii:1.5.0`. It refuses to start without one of the two auth modes above, and `/mcp` needs TLS in front — `compose.example.yml` has optional `cloudflare` and `caddy` profiles for that. `/health` is open, for container probes.
 
 ## Configuration
 

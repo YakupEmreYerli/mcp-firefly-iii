@@ -1,6 +1,6 @@
 {
   "name": "@yakupemreyerli/firefly-mcp",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Security-first, self-hosted MCP server and CLI for Firefly III — 152 operations behind 5 scoped MCP tools or the firefly-cli command, with stdio and authenticated HTTP.",
   "mcpName": "io.github.YakupEmreYerli/mcp-firefly-iii",
   "license": "MIT",
