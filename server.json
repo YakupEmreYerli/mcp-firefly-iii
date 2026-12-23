@@ -6,12 +6,12 @@
     "url": "https://github.com/YakupEmreYerli/mcp-firefly-iii",
     "source": "github"
   },
-  "version": "1.5.0",
+  "version": "1.5.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@yakupemreyerli/firefly-mcp",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "transport": {
         "type": "stdio"
       },
