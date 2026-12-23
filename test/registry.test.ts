@@ -308,3 +308,63 @@ describe("relative period shortcuts", () => {
     expect(sent[0]).toEqual({ start: today, end: today });
   });
 });
+
+describe("scalars that arrive as JSON strings", () => {
+  function setup() {
+    const seen = vi.fn(async (_params: unknown) => null);
+    const registry = new Registry(makeConfig(), client);
+    registry.register({
+      entity: EntityType.Transaction,
+      hint: "",
+      operations: {
+        probe: defineOperation({
+          description: "Probe.",
+          access: "read",
+          input: z.object({
+            source_id: z.string().regex(/^\d+$/).optional(),
+            max_matches: z.number().int().positive().optional(),
+            order: z.number().int().optional(),
+            latitude: z.number().optional(),
+            where: z.object({ has_no_category: z.boolean().optional() }).strict().optional(),
+            transaction_ids: z.array(z.number().int().positive()).optional(),
+          }).strict(),
+          handler: (params) => seen(params),
+        }),
+      },
+    });
+    return { seen, run: (params: unknown) => registry.execute("transaction", "probe", params) };
+  }
+
+  it("reads them as the declared type, nested ones too, and leaves id strings alone", async () => {
+    const { seen, run } = setup();
+    const sent = {
+      source_id: "12", max_matches: "3", latitude: "-40.5",
+      where: { has_no_category: "false" }, transaction_ids: ["7", 8],
+    };
+    const before = structuredClone(sent);
+    await run(sent);
+    expect(seen).toHaveBeenCalledWith({
+      source_id: "12", max_matches: 3, latitude: -40.5,
+      where: { has_no_category: false }, transaction_ids: [7, 8],
+    });
+    expect(sent).toEqual(before);
+  });
+
+  // z.coerce would turn most of these into 0 or 1, on a field that caps a bulk write.
+  it.each(["", " ", "abc", "1e3", "0x10", "007", "2.5", "0", "99999999999999999999", null, true])(
+    "still refuses max_matches=%j", async (value) => {
+      const { seen, run } = setup();
+      await expect(run({ max_matches: value })).rejects.toBeInstanceOf(ValidationError);
+      expect(seen).not.toHaveBeenCalled();
+    });
+
+  it.each(["", "1", "yes", 1])("still refuses a boolean sent as %j", async (value) => {
+    const { run } = setup();
+    await expect(run({ where: { has_no_category: value } })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("still refuses unknown keys beside a repaired value", async () => {
+    const { run } = setup();
+    await expect(run({ max_matches: "3", nonsense: "1" })).rejects.toThrow(/nonsense/);
+  });
+});

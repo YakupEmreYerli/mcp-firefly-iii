@@ -248,9 +248,14 @@ export class Registry {
     // "Required" for a missing field, as Zod 3 said it. Zod 4's default ("Invalid
     // input: expected string, received undefined") reads like a type mistake.
     // Messages a schema sets itself still win over this one.
-    const parsed = found.input.safeParse(params ?? {}, {
+    const parse = (input: unknown) => found.input.safeParse(input, {
       error: (issue) => (issue.code === "invalid_type" && issue.input === undefined ? "Required" : undefined),
     });
+    let parsed = parse(params ?? {});
+    if (!parsed.success) {
+      const repaired = readStringScalars(params, parsed.error.issues);
+      if (repaired !== undefined) parsed = parse(repaired);
+    }
     if (!parsed.success) {
       // The schema travels with the refusal. Zod says "Required" for a missing
       // field and nothing about its shape, which costs the caller a second
@@ -301,6 +306,36 @@ export class Registry {
     // actually sees rather than the ones buried in a split.
     return markThirdPartyText(projectFields(flattenTransactions(stripEmpty(result)), fields));
   }
+}
+
+/** A plain decimal: no exponent, hex, padding or leading zeros. */
+const DECIMAL = /^-?(0|[1-9]\d*)(\.\d+)?$/;
+
+/** Reads a number or boolean that arrived as a JSON string, as some MCP clients send them.
+ *
+ * Driven by what the schema refused, so only a field declared as a number or a
+ * boolean is touched and an id such as `source_id: "12"` stays a string. Not
+ * `z.coerce`: that reads `""` and `null` as 0 and `true` as 1, which would put
+ * an invented value into fields like `max_matches`.
+ *
+ * Returns a repaired copy, or undefined when there was nothing to repair.
+ */
+function readStringScalars(params: unknown, issues: readonly z.core.$ZodIssue[]): unknown {
+  const copy: unknown = structuredClone(params);
+  let repaired = false;
+  for (const issue of issues) {
+    const key = issue.path.at(-1);
+    if (issue.code !== "invalid_type" || key === undefined) continue;
+    const parent = issue.path.slice(0, -1)
+      .reduce<unknown>((node, step) => (node as Record<PropertyKey, unknown>)[step], copy) as Record<PropertyKey, unknown>;
+    const value = parent[key];
+    if (typeof value !== "string") continue;
+    if (issue.expected === "number" && DECIMAL.test(value)) parent[key] = Number(value);
+    else if (issue.expected === "boolean" && (value === "true" || value === "false")) parent[key] = value === "true";
+    else continue;
+    repaired = true;
+  }
+  return repaired ? copy : undefined;
 }
 
 /** Turns a `period` shortcut into the `start`/`end` every handler already reads.

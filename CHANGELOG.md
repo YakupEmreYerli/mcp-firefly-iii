@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Number and boolean parameters that an MCP client sends as JSON strings
+  (`"limit": "2"`, `"max_matches": "3"`) are read as the declared type instead
+  of being rejected. IDs stay strings, and values that are not plain numbers
+  are still refused. Reported by @Gavincent1 (#24).
+
 ## [1.5.0] - 2026-12-08
 
 ### Changed
